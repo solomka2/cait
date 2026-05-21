@@ -1,0 +1,290 @@
+<?php
+session_start();
+
+$admin_password = 'root4230';
+$settings_file = 'settings.json';
+
+if (!file_exists($settings_file)) {
+    file_put_contents($settings_file, json_encode([
+        'bot_link' => 'https://t.me/vbgdddbot'
+    ]));
+}
+
+function get_settings() {
+    global $settings_file;
+    return json_decode(file_get_contents($settings_file), true);
+}
+
+function save_settings($data) {
+    global $settings_file;
+    file_put_contents($settings_file, json_encode($data, JSON_PRETTY_PRINT | JSON_UNESCAPED_UNICODE));
+}
+
+$settings = get_settings();
+$message = '';
+$error = '';
+
+if ($_SERVER['REQUEST_METHOD'] === 'POST') {
+    if (isset($_POST['admin_login'])) {
+        if ($_POST['password'] === $admin_password) {
+            $_SESSION['admin_logged'] = true;
+            $message = '✅ Вход выполнен';
+        } else {
+            $error = '❌ Неверный пароль';
+        }
+    } elseif (isset($_POST['save_settings']) && isset($_SESSION['admin_logged'])) {
+        save_settings([
+            'bot_link' => $_POST['bot_link']
+        ]);
+        $message = '✅ Ссылка сохранена';
+        $settings = get_settings();
+    }
+}
+
+if (isset($_GET['logout']) && isset($_SESSION['admin_logged'])) {
+    unset($_SESSION['admin_logged']);
+    header('Location: /');
+    exit;
+}
+?>
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Solomka</title>
+    <style>
+        * {
+            margin: 0;
+            padding: 0;
+            box-sizing: border-box;
+        }
+
+        body {
+            font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, Helvetica, Arial, sans-serif;
+            background: #000000;
+            min-height: 100vh;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            padding: 20px;
+        }
+
+        .card {
+            max-width: 380px;
+            width: 100%;
+            text-align: center;
+        }
+
+        .title {
+            font-size: 48px;
+            font-weight: 800;
+            letter-spacing: -1px;
+            color: #ffffff;
+            margin-bottom: 40px;
+        }
+
+        .btn {
+            display: block;
+            width: 100%;
+            padding: 18px;
+            background: #1a1a1a;
+            border: 1px solid #333;
+            border-radius: 60px;
+            color: #ffffff;
+            text-decoration: none;
+            font-weight: 600;
+            font-size: 18px;
+            text-align: center;
+            transition: all 0.2s ease;
+        }
+
+        .btn:hover {
+            background: #222;
+            border-color: #555;
+            transform: scale(1.02);
+        }
+
+        /* Админ-иконка */
+        .admin-icon {
+            position: fixed;
+            bottom: 24px;
+            right: 24px;
+            width: 44px;
+            height: 44px;
+            background: #111;
+            border-radius: 30px;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            cursor: pointer;
+            font-size: 20px;
+            color: #444;
+            text-decoration: none;
+            transition: all 0.2s;
+            border: 1px solid #222;
+        }
+
+        .admin-icon:hover {
+            color: #666;
+            border-color: #444;
+        }
+
+        /* Модальное окно */
+        .admin-modal {
+            display: none;
+            position: fixed;
+            top: 0;
+            left: 0;
+            width: 100%;
+            height: 100%;
+            background: rgba(0,0,0,0.95);
+            align-items: center;
+            justify-content: center;
+            z-index: 200;
+        }
+
+        .admin-modal.active {
+            display: flex;
+        }
+
+        .admin-modal-content {
+            background: #0a0a0a;
+            border: 1px solid #222;
+            border-radius: 32px;
+            padding: 32px;
+            max-width: 360px;
+            width: 90%;
+        }
+
+        .admin-modal-content h3 {
+            color: #fff;
+            font-size: 20px;
+            font-weight: 600;
+            margin-bottom: 24px;
+            text-align: center;
+        }
+
+        .admin-modal-content input {
+            width: 100%;
+            padding: 14px;
+            background: #111;
+            border: 1px solid #222;
+            border-radius: 16px;
+            color: #fff;
+            font-size: 14px;
+            margin-bottom: 16px;
+        }
+
+        .admin-modal-content input:focus {
+            outline: none;
+            border-color: #444;
+        }
+
+        .admin-modal-content button {
+            width: 100%;
+            padding: 14px;
+            background: #1a1a1a;
+            border: 1px solid #333;
+            border-radius: 40px;
+            color: #fff;
+            font-weight: 600;
+            font-size: 14px;
+            cursor: pointer;
+            transition: all 0.2s;
+        }
+
+        .admin-modal-content button:hover {
+            background: #222;
+            border-color: #555;
+        }
+
+        .message {
+            color: #22c55e;
+            font-size: 13px;
+            text-align: center;
+            margin-bottom: 16px;
+        }
+
+        .error {
+            color: #ef4444;
+            font-size: 13px;
+            text-align: center;
+            margin-bottom: 16px;
+        }
+
+        .close-admin {
+            margin-top: 20px;
+            text-align: center;
+            cursor: pointer;
+            color: #444;
+            font-size: 13px;
+        }
+
+        .close-admin:hover {
+            color: #666;
+        }
+
+        a {
+            color: #666;
+            text-decoration: none;
+        }
+    </style>
+</head>
+<body>
+
+<div class="card">
+    <div class="title">SOLOMKA</div>
+
+    <?php if ($message): ?>
+        <div class="message"><?php echo htmlspecialchars($message); ?></div>
+    <?php endif; ?>
+    <?php if ($error): ?>
+        <div class="error"><?php echo htmlspecialchars($error); ?></div>
+    <?php endif; ?>
+
+    <a href="<?php echo htmlspecialchars($settings['bot_link']); ?>" class="btn" target="_blank">ПЕРЕЙТИ К БОТУ →</a>
+</div>
+
+<a href="#" class="admin-icon" id="adminIcon">⚙️</a>
+
+<div class="admin-modal" id="adminModal">
+    <div class="admin-modal-content">
+        <h3>АДМИН ПАНЕЛЬ</h3>
+        <?php if (isset($_SESSION['admin_logged'])): ?>
+            <form method="post">
+                <input type="text" name="bot_link" value="<?php echo htmlspecialchars($settings['bot_link']); ?>" placeholder="Ссылка на бота" required>
+                <button type="submit" name="save_settings">СОХРАНИТЬ</button>
+            </form>
+            <div class="close-admin"><a href="?logout=1">ВЫЙТИ</a></div>
+        <?php else: ?>
+            <form method="post">
+                <input type="password" name="password" placeholder="Пароль" required>
+                <button type="submit" name="admin_login">ВОЙТИ</button>
+            </form>
+        <?php endif; ?>
+        <div class="close-admin" onclick="closeAdminModal()">ЗАКРЫТЬ</div>
+    </div>
+</div>
+
+<script>
+    const adminIcon = document.getElementById('adminIcon');
+    const adminModal = document.getElementById('adminModal');
+    
+    adminIcon.addEventListener('click', (e) => {
+        e.preventDefault();
+        adminModal.classList.add('active');
+    });
+    
+    function closeAdminModal() {
+        adminModal.classList.remove('active');
+    }
+    
+    window.onclick = function(event) {
+        if (event.target === adminModal) {
+            closeAdminModal();
+        }
+    }
+</script>
+</body>
+</html>
